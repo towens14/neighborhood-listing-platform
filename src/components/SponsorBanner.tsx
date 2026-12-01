@@ -6,11 +6,13 @@ interface SponsorBannerProps {
 
 export default function SponsorBanner({ sponsor }: SponsorBannerProps) {
   return (
-    <aside aria-label="Sponsored business">
-      <p>Sponsored</p>
-      <h2>{sponsor.businessName}</h2>
-      <p>{sponsor.message}</p>
-      <a href={sponsor.websiteUrl}>
+    <aside className="listing-sponsor" aria-label="Sponsored business">
+      <div>
+        <p id="listing-sponsor-disclosure">Sponsored</p>
+        <h2>{sponsor.businessName}</h2>
+        <p>{sponsor.message}</p>
+      </div>
+      <a href={sponsor.websiteUrl} aria-describedby="listing-sponsor-disclosure">
         Visit {sponsor.businessName}
       </a>
     </aside>

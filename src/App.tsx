@@ -8,6 +8,14 @@ import SearchFilters, { type FilterValues } from './components/SearchFilters'
 import SponsorBanner from './components/SponsorBanner'
 import type { Property, Sponsor } from './types'
 
+const listingPhotos: Record<string, string> = {
+  'PROP-001': 'cottage',
+  'PROP-002': 'apartment',
+  'PROP-003': 'family-home',
+  'PROP-004': 'townhouse',
+  'PROP-005': 'sunny-bungalow',
+}
+
 const validation = PropertyListSchema.safeParse(generatedProperties)
 
 const properties: Property[] = validation.success
@@ -18,9 +26,8 @@ const properties: Property[] = validation.success
       price: property.price,
       bedrooms: property.bedrooms,
       bathrooms: property.bathrooms,
-      imageUrl:
-        'https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?w=800',
-      imageAlt: 'Representative sample house; not the fictional property',
+      imageUrl: `/images/${listingPhotos[property.property_id] ?? 'sunny-bungalow'}.webp`,
+      imageAlt: '',
       listingUrl: '#demo-listing-notice',
     }))
   : []
@@ -45,30 +52,42 @@ function App() {
   )
 
   return (
-    <main>
-      <h1>Neighborhood listings</h1>
+    <main className="listing-home">
+      <header className="listing-hero">
+        <div className="hero-content">
+          <h1>Find a place to <em>call home.</em></h1>
+          <p>Explore homes and discover local services for your next move.</p>
+          <a href="#listings-heading" className="hero-link">Browse properties <span aria-hidden="true">↓</span></a>
+        </div>
+      </header>
+
       <SearchFilters onSearch={setFilters} />
 
-      <section aria-labelledby="listings-heading">
-        <h2 id="listings-heading">Available properties</h2>
-
-        <p id="demo-listing-notice">
-          Five fictional listings for a student project. Photos are
-          representative. These properties are not offered for sale.
-        </p>
+      <section className="listing-results" aria-labelledby="listings-heading">
+        <div className="listing-heading">
+          <div>
+            <h2 id="listings-heading">Available properties</h2>
+            <p id="demo-listing-notice">Fictional listings with representative photos. No properties are offered for sale.</p>
+          </div>
+          {validation.success && (
+            <p className="result-count" role="status">
+              {visibleProperties.length} {visibleProperties.length === 1 ? 'property' : 'properties'}
+            </p>
+          )}
+        </div>
 
         {!validation.success ? (
-          <p role="alert">
+          <p className="listing-feedback" role="alert">
             Listing data could not be loaded because it failed validation.
           </p>
         ) : visibleProperties.length > 0 ? (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="listing-grid">
             {visibleProperties.map((property) => (
               <PropertyCard key={property.id} property={property} />
             ))}
           </div>
         ) : (
-          <p>No properties match those filters. Try another search.</p>
+          <p className="listing-feedback">No properties match those filters. Try another search.</p>
         )}
       </section>
 
