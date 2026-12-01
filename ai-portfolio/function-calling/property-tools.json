@@ -1,0 +1,74 @@
+{
+  "functionDeclarations": [
+    {
+      "name": "get_property_details",
+      "description": "Look up one synthetic listing by its verified uppercase property ID. Clarify address-only input before calling.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "property_id"
+        ],
+        "properties": {
+          "property_id": {
+            "type": "string",
+            "pattern": "^PROP-[0-9]{3}$"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_nearby_sponsors",
+      "description": "Look up sponsor records by ZIP and optional category. Disclose paid sponsorship when applicable.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "zip_code"
+        ],
+        "properties": {
+          "zip_code": {
+            "type": "string",
+            "pattern": "^[0-9]{5}$"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "moving",
+              "utilities",
+              "mortgage",
+              "cleaning"
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "request_agent_followup",
+      "description": "Queue a mock callback only after explicit opt-in. Use synthetic values in the portfolio.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "callback_phone",
+          "reason",
+          "caller_consent"
+        ],
+        "properties": {
+          "callback_phone": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 3
+          },
+          "caller_consent": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

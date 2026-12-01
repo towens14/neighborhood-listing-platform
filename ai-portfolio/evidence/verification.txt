@@ -1,0 +1,26 @@
+Portfolio replay | 2026-12-01 | local synthetic data
+Individual revision: 7e5503a523b0305af43d2212c6d2f7f6fb776da0
+Team harness revision: 060d22234abe4fb8b2a6a42f7ea9a14b2b3a1e31
+PASS five synthetic property records accepted
+PASS invalid price rejected
+PASS invalid price rejected
+PASS invalid zip_code rejected
+PASS invalid amenities rejected
+PASS invalid extra rejected
+PASS short property batch rejected
+PASS synthetic sponsor accepted
+PASS sponsor without disclosure flag rejected
+PASS uppercase property ID accepted
+PASS address-only argument rejected by portfolio declaration
+PASS explicit consent accepted by declaration
+PASS false consent rejected by declaration
+PASS known property matches
+PASS unknown property yields no match
+PASS lowercase identifier rejected
+PASS address-only accepted by harness with no lookup match
+PASS simulated empty result
+PASS simulated timeout
+PASS known sponsor includes paid sponsorship marker
+PASS malformed sponsor arguments rejected
+PASS refused callback blocked
+Scope: JSON Schema and local mock execution. No hosted provider or model calls.
