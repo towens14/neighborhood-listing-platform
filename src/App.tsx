@@ -1,52 +1,42 @@
 'use client'
 
 import { useState } from 'react'
+import generatedProperties from '../data/generated/properties.json'
+import { PropertyListSchema } from './schemas/property'
 import PropertyCard from './components/PropertyCard'
 import SearchFilters, { type FilterValues } from './components/SearchFilters'
 import SponsorBanner from './components/SponsorBanner'
 import type { Property, Sponsor } from './types'
 
-const properties: Property[] = [
-  {
-    id: 'home-1',
-    title: 'Sunny bungalow',
-    address: 'Los Angeles, CA',
-    price: 285000,
-    bedrooms: 2,
-    bathrooms: 1,
-    imageUrl: '/images/sunny-bungalow-768.webp',
-    imageSrcSet: '/images/sunny-bungalow-384.webp 384w, /images/sunny-bungalow-768.webp 768w',
-    imageAlt: 'Modern white house beside a swimming pool',
-    listingUrl: 'https://www.zillow.com/homes/Los-Angeles,-CA_rb/',
-  },
-  {
-    id: 'home-2',
-    title: 'Modern townhome',
-    address: 'Inglewood, CA',
-    price: 475000,
-    bedrooms: 3,
-    bathrooms: 2,
-    imageUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800',
-    imageAlt: 'Dark modern house with large windows and a lawn',
-    listingUrl: 'https://www.zillow.com/homes/Inglewood,-CA_rb/',
-  },
-  {
-    id: 'home-3',
-    title: 'Spacious family home',
-    address: 'Pasadena, CA',
-    price: 725000,
-    bedrooms: 4,
-    bathrooms: 3,
-    imageUrl: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?w=800',
-    imageAlt: 'Bright living room with sofas and an open kitchen',
-    listingUrl: 'https://www.zillow.com/homes/Pasadena,-CA_rb/',
-  },
-]
+const listingPhotos: Record<string, string> = {
+  'PROP-001': 'cottage',
+  'PROP-002': 'apartment',
+  'PROP-003': 'family-home',
+  'PROP-004': 'townhouse',
+  'PROP-005': 'sunny-bungalow',
+}
+
+const validation = PropertyListSchema.safeParse(generatedProperties)
+
+const properties: Property[] = validation.success
+  ? validation.data.map((property) => ({
+      id: property.property_id,
+      title: property.title,
+      address: `${property.address.street}, ${property.address.city}, ${property.address.state} ${property.zip_code}`,
+      price: property.price,
+      bedrooms: property.bedrooms,
+      bathrooms: property.bathrooms,
+      imageUrl: `/images/${listingPhotos[property.property_id] ?? 'sunny-bungalow'}.webp`,
+      imageAlt: '',
+      listingUrl: '#demo-listing-notice',
+    }))
+  : []
 
 const sponsor: Sponsor = {
   businessName: 'Neighborhood Home Services',
   message: 'Explore local help for your next move.',
-  websiteUrl: 'https://www.google.com/maps/search/moving+services+Los+Angeles/',
+  websiteUrl:
+    'https://www.google.com/maps/search/moving+services+Los+Angeles/',
 }
 
 function App() {
@@ -62,21 +52,42 @@ function App() {
   )
 
   return (
-    <main>
-      <h1>Neighborhood listings</h1>
+    <main className="listing-home">
+      <header className="listing-hero">
+        <div className="hero-content">
+          <h1>Find a place to <em>call home.</em></h1>
+          <p>Explore homes and discover local services for your next move.</p>
+          <a href="#listings-heading" className="hero-link">Browse properties <span aria-hidden="true">↓</span></a>
+        </div>
+      </header>
+
       <SearchFilters onSearch={setFilters} />
 
-      <section aria-labelledby="listings-heading">
-        <h2 id="listings-heading">Available properties</h2>
-        <p>Sample listings and representative photos for demonstration.</p>
-        {visibleProperties.length > 0 ? (
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <section className="listing-results" aria-labelledby="listings-heading">
+        <div className="listing-heading">
+          <div>
+            <h2 id="listings-heading">Available properties</h2>
+            <p id="demo-listing-notice">Fictional listings with representative photos. No properties are offered for sale.</p>
+          </div>
+          {validation.success && (
+            <p className="result-count" role="status">
+              {visibleProperties.length} {visibleProperties.length === 1 ? 'property' : 'properties'}
+            </p>
+          )}
+        </div>
+
+        {!validation.success ? (
+          <p className="listing-feedback" role="alert">
+            Listing data could not be loaded because it failed validation.
+          </p>
+        ) : visibleProperties.length > 0 ? (
+          <div className="listing-grid">
             {visibleProperties.map((property) => (
               <PropertyCard key={property.id} property={property} />
             ))}
           </div>
         ) : (
-          <p>No properties match those filters. Try another search.</p>
+          <p className="listing-feedback">No properties match those filters. Try another search.</p>
         )}
       </section>
 

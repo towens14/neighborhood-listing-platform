@@ -26,7 +26,7 @@ export default function SearchFilters({ onSearch }: SearchFiltersProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} aria-label="Search properties">
+    <form className="listing-filters" onSubmit={handleSubmit} aria-label="Search properties">
       <div>
         <label htmlFor="minBedrooms">Minimum bedrooms</label>
         <select id="minBedrooms" name="minBedrooms" defaultValue="0">
@@ -48,7 +48,7 @@ export default function SearchFilters({ onSearch }: SearchFiltersProps) {
       </div>
 
       {invalidFilters && <p role="alert">Choose valid property filters.</p>}
-      <button type="submit">Search properties</button>
+      <button type="submit">Search properties <span aria-hidden="true">→</span></button>
     </form>
   )
 }

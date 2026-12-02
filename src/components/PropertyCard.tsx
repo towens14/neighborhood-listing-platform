@@ -24,12 +24,13 @@ export default function PropertyCard({ property }: PropertyCardProps) {
   }).format(property.price)
 
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+    <article className="listing-card">
       <img
         ref={checkImage}
         width={768}
         height={576}
-        className="aspect-[4/3] w-full object-cover"
+        className="listing-card-photo"
+        decoding="async"
         src={imageFailed ? '/images/property-placeholder.svg' : property.imageUrl}
         srcSet={imageFailed ? undefined : property.imageSrcSet}
         sizes={
@@ -40,19 +41,18 @@ export default function PropertyCard({ property }: PropertyCardProps) {
         alt={imageFailed ? 'Property photo unavailable' : property.imageAlt}
         onError={() => setImageFailed(true)}
       />
-
-      <h3>{property.title}</h3>
-      <address>{property.address}</address>
-      <p>{price}</p>
-
-      <ul>
-        <li>{property.bedrooms} bedrooms</li>
-        <li>{property.bathrooms} bathrooms</li>
-      </ul>
-
-      <a href={property.listingUrl}>
-        Explore homes near {property.address}
-      </a>
+      <div className="listing-card-content">
+        <p className="listing-card-price">{price}</p>
+        <h3>{property.title}</h3>
+        <address>{property.address}</address>
+        <ul aria-label="Property features">
+          <li>{property.bedrooms} {property.bedrooms === 1 ? 'bed' : 'beds'}</li>
+          <li>{property.bathrooms} {property.bathrooms === 1 ? 'bath' : 'baths'}</li>
+        </ul>
+        <a href={property.listingUrl} aria-label={`Read the demo notice for ${property.title}`}>
+          Demo listing <span aria-hidden="true">↗</span>
+        </a>
+      </div>
     </article>
   )
 }

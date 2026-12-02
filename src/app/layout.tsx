@@ -8,10 +8,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <nav aria-label="Main navigation" className="mx-auto flex max-w-7xl gap-6 px-4 pt-5">
-          <Link href="/">Properties</Link>
-          <Link href="/services">Local services</Link>
-        </nav>
+        <header className="site-header">
+          <div className="site-header-inner">
+            <Link href="/" className="site-brand">
+              <span className="site-brand-mark" aria-hidden="true">⌂</span>
+              Neighborhood
+            </Link>
+            <nav aria-label="Main navigation">
+              <Link href="/">Properties</Link>
+              <Link href="/services">Local services</Link>
+              <Link href="/account" className="site-account">Account</Link>
+            </nav>
+          </div>
+        </header>
         {children}
       </body>
     </html>

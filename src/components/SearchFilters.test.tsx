@@ -8,12 +8,12 @@ afterEach(cleanup)
 describe('Property search release paths', () => {
   it('finds the listing that matches both filters', () => {
     render(<App />)
-    fireEvent.change(screen.getByLabelText('Minimum bedrooms'), { target: { value: '2' } })
-    fireEvent.change(screen.getByLabelText('Maximum price'), { target: { value: '300000' } })
+    fireEvent.change(screen.getByLabelText('Minimum bedrooms'), { target: { value: '1' } })
+    fireEvent.change(screen.getByLabelText('Maximum price'), { target: { value: '500000' } })
     fireEvent.click(screen.getByRole('button', { name: 'Search properties' }))
-    expect(screen.getByRole('heading', { name: 'Sunny bungalow' })).toBeTruthy()
-    expect(screen.queryByRole('heading', { name: 'Modern townhome' })).toBeNull()
-    expect(screen.queryByRole('heading', { name: 'Spacious family home' })).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Willow Terrace Apartment' })).toBeTruthy()
+    expect(screen.queryByRole('heading', { name: 'Maple Court Cottage' })).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Sunrise Studio' })).toBeNull()
   })
 
   it('shows an empty state for filters with no matches', () => {

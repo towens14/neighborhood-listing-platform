@@ -22,7 +22,7 @@ database.listen(3131, '127.0.0.1', async () => {
     const get = path => fetch('http://127.0.0.1:3132' + path)
     const home = await get('/')
     assert.equal(home.status, 200)
-    assert.match(await home.text(), /Sunny bungalow/)
+    assert.match(await home.text(), /Maple Court Cottage/)
     const asset = await get('/images/sunny-bungalow-384.webp')
     assert.equal(asset.status, 200)
     assert.match(asset.headers.get('content-type'), /^image\/webp/)
