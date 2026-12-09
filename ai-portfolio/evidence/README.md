@@ -1,0 +1,17 @@
+# Supporting Evidence and Attribution
+
+[Local replay results](verification.txt) capture independently executed schema validations and mock voice checks. Historical records below remain linked to their original revisions. The two earlier submission PDFs are available separately for private course upload if needed.
+
+| Student | Attributable work | GitHub evidence |
+| --- | --- | --- |
+| Tavia Owens (`towens14`) | Individual scaffold, listing UI, schema and tests, property API/authentication, services RLS audit, marketing governance, and signed telephony webhook. Also fixed the team homepage production build. | [Scaffold](https://github.com/towens14/neighborhood-listing-platform/commit/eb3f29e) · [UI PR](https://github.com/towens14/neighborhood-listing-platform/pull/2) · [Data contract PR](https://github.com/towens14/neighborhood-listing-platform/pull/3) · [API PR](https://github.com/towens14/neighborhood-listing-platform/pull/16) · [Auth PR](https://github.com/towens14/neighborhood-listing-platform/pull/22) · [RLS PR](https://github.com/towens14/neighborhood-listing-platform/pull/18) · [Marketing PR](https://github.com/towens14/neighborhood-listing-platform/pull/20) · [Webhook commit](https://github.com/towens14/neighborhood-listing-platform/commit/266b983) · [Team PR #26](https://github.com/gavy1997/neighborhood-listing-platform/pull/26) |
+| Gabriela Avila Rodriguez (`gavy1997`) | Authored the team Lab 10 voice mock harness and revised persona. Authored the team Lab 12 call matrix documentation. | [Lab 10 commit](https://github.com/gavy1997/neighborhood-listing-platform/commit/d8049df) · [Call matrix commit](https://github.com/gavy1997/neighborhood-listing-platform/commit/d2254a8) |
+| Michael Falujo (`mfalujo23`) | Credited by the team README for the Lab 1 partner review of the app shell, routes and layout. | [Partner review record](https://github.com/gavy1997/neighborhood-listing-platform/commit/3d76f44) |
+| Rahim Islam (`rislam05`) | Authored the team's sponsor matching engine and associated checks. | [Sponsor matching commit](https://github.com/gavy1997/neighborhood-listing-platform/commit/f5bf704) |
+
+## AI Studio record
+
+- [Individual marketing review](https://github.com/towens14/neighborhood-listing-platform/blob/45116540928d30326e7e7c6a6a66502686442900/docs/marketing/sponsor-copy-review.md) records the Gemini review date, prompts as summarized, and generated draft copy.
+- [Team schema checkpoint](https://github.com/gavy1997/neighborhood-listing-platform/blob/060d222/docs/ai-log.md) records the structured output prompt pattern, a Gemini model label as written by the team, and the corrections.
+- [Team system instructions](https://github.com/gavy1997/neighborhood-listing-platform/blob/d8049df/evals/scorecard_and_v1_1.md) and [mock harness](https://github.com/gavy1997/neighborhood-listing-platform/blob/d8049df/evals/mock_harness.ts) capture the revised persona and tool evaluation. The portfolio preserves summarized behaviors without copying call transcripts.
+- Exact historical generation settings, the individual AI Studio voice session, and the original individual Week 1 AI exchange were unavailable. The [portable schema](../structured-output/property-schema.json), [sample](../structured-output/sample-response.json), and [function declarations](../function-calling/property-tools.json) have local validation evidence. Successful AI Studio import is unverified.
