@@ -1,3 +1,4 @@
+import { safeHttpsUrl } from '../utils/safeUrl';
 import type { Sponsor } from '../../../shared/types';
 
 interface SponsorBannerProps {
@@ -5,6 +6,8 @@ interface SponsorBannerProps {
 }
 
 export function SponsorBanner({ sponsor }: SponsorBannerProps) {
+  const target = safeHttpsUrl(sponsor.targetUrl);
+  const logo = safeHttpsUrl(sponsor.logoUrl);
   return (
     <aside
       aria-label="Sponsored"
@@ -12,11 +15,11 @@ export function SponsorBanner({ sponsor }: SponsorBannerProps) {
     >
       <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex items-center gap-3">
-          <img
-            src={sponsor.logoUrl}
+          {logo && <img
+            src={logo}
             alt={sponsor.logoAlt}
             className="h-12 w-12 rounded-lg border border-amber-200 object-cover"
-          />
+          />}
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-amber-900">
               Sponsored · {sponsor.businessName}
@@ -27,14 +30,14 @@ export function SponsorBanner({ sponsor }: SponsorBannerProps) {
           </div>
         </div>
 
-        <a
-          href={sponsor.targetUrl}
+        {target && <a
+          href={target}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex shrink-0 items-center justify-center rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
         >
           {sponsor.ctaText}
-        </a>
+        </a>}
       </div>
     </aside>
   );

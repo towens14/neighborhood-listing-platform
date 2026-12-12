@@ -5,29 +5,50 @@ import { SearchFilters, type PropertyTypeFilter } from './components/SearchFilte
 import { SponsorBanner } from './components/SponsorBanner';
 
 const API = '/api';
+const validTypes = ['all', 'single-family', 'condo', 'townhouse'];
+const initialParams = new URLSearchParams(window.location.search);
+const initialType = initialParams.get('propertyType') || 'all';
+const favoritesKey = 'oakridge-favorites';
 
 export default function App() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [sponsor, setSponsor] = useState<Sponsor | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [minPrice, setMinPrice] = useState('');
+  const [minPrice, setMinPrice] = useState(initialParams.get('minPrice') || '');
   const [propertyType, setPropertyType] =
-    useState<PropertyTypeFilter>('all');
-  const [favorites, setFavorites] = useState<string[]>([]);
+    useState<PropertyTypeFilter>(validTypes.includes(initialType) ? initialType as PropertyTypeFilter : 'all');
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(favoritesKey) || '[]');
+      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : [];
+    } catch { return []; }
+  });
   const [retry, setRetry] = useState(0);
 
+  const priceError = minPrice !== '' && (!/^\d+$/.test(minPrice) || Number(minPrice) > 2147483647)
+    ? 'Enter a non-negative whole number up to 2,147,483,647.' : undefined;
+
   useEffect(() => {
+    try { localStorage.setItem(favoritesKey, JSON.stringify(favorites)); } catch { /* memory fallback */ }
+  }, [favorites]);
+
+  useEffect(() => {
+    if (priceError) { setIsLoading(false); setError(null); return; }
+    const params = new URLSearchParams(window.location.search);
+    if (minPrice) params.set('minPrice', minPrice); else params.delete('minPrice');
+    if (propertyType !== 'all') params.set('propertyType', propertyType); else params.delete('propertyType');
+    window.history.replaceState(null, '', window.location.pathname + (params.size ? '?' + params : '') + window.location.hash);
     const controller = new AbortController();
 
     setIsLoading(true);
     setError(null);
 
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    let timeout: ReturnType<typeof setTimeout> | undefined;
 
     async function fetchProperties() {
       try {
-        const res = await fetch(`${API}/properties`, {
+        const res = await fetch(`${API}/properties?${params}`, {
           signal: controller.signal
         });
 
@@ -35,7 +56,8 @@ export default function App() {
           throw new Error(`Server error: ${res.status}`);
         }
 
-        setProperties(await res.json());
+        const data: Property[] = await res.json();
+        if (active) setProperties(data);
       } catch {
         if (active) {
           setError(
@@ -49,25 +71,33 @@ export default function App() {
     }
 
     let active = true;
-    fetchProperties();
+    const debounce = setTimeout(() => {
+      timeout = setTimeout(() => controller.abort(), 8000);
+      void fetchProperties();
+    }, 300);
 
-    fetch(`${API}/sponsors`, { signal: controller.signal })
-      .then(res => res.ok ? res.json() : null)
-      .then(data => { if (active) setSponsor(data); })
-      .catch(() => { if (active) setSponsor(null); });
 
     return () => {
       active = false;
+      clearTimeout(debounce);
       clearTimeout(timeout);
       controller.abort();
     };
+  }, [retry, minPrice, propertyType, priceError]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let active = true;
+    fetch(`${API}/sponsors`, { signal: controller.signal })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => { if (active) setSponsor(data); })
+      .catch(() => { if (active) setSponsor(null); })
+      .finally(() => clearTimeout(timeout));
+    return () => { active = false; clearTimeout(timeout); controller.abort(); };
   }, [retry]);
 
-  const filtered = properties.filter(property =>
-    property.price >= Number(minPrice || 0) &&
-    (propertyType === 'all' ||
-      property.propertyType === propertyType)
-  );
+  const filtered = properties;
 
   function toggleFavorite(id: string) {
     setFavorites(previous =>
@@ -91,6 +121,7 @@ export default function App() {
 
         <SearchFilters
           minPrice={minPrice}
+          priceError={priceError}
           propertyType={propertyType}
           onMinPriceChange={setMinPrice}
           onPropertyTypeChange={setPropertyType}
@@ -117,16 +148,13 @@ export default function App() {
 
         {sponsor && <SponsorBanner sponsor={sponsor} />}
 
-        {isLoading && (
-          <p role="status">Loading property listings...</p>
-        )}
+        <p role="status" aria-live="polite" aria-atomic="true">
+          {priceError ? 'Search paused until the minimum price is valid.' : isLoading ? 'Loading property listings...' : error ? '' : `${filtered.length} properties found`}
+        </p>
 
-        {!isLoading && !error && (
+        {!isLoading && !error && !priceError && (
           <>
-            <p role="status" aria-live="polite">
-              {filtered.length} properties found
-            </p>
-
+            {filtered.length === 0 && <p>No properties match your filters. Try resetting them.</p>}
             <section aria-label="Property listings"
               className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
               {filtered.map(property => (

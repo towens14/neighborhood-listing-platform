@@ -1,0 +1,71 @@
+name: Technical implementation
+on:
+  pull_request:
+  push:
+    branches: [main, 'tavia/technical-implementation']
+permissions:
+  contents: read
+jobs:
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure local fixtures
+        run: cp .env.example .env
+      - name: Validate Compose
+        run: docker compose config --quiet && docker compose -f docker-compose.prod.yml config --quiet
+      - name: Build and start production containers
+        run: docker compose -f docker-compose.prod.yml up --build -d --wait
+      - name: Verify API, frontend proxy, and filters
+        run: |
+          curl --fail --retry 15 --retry-connrefused http://localhost:5000/health
+          curl --fail --retry 15 --retry-connrefused http://localhost:8080/
+          curl --fail http://localhost:8080/api/properties | jq -e 'length == 3'
+          curl --fail 'http://localhost:8080/api/properties?propertyType=condo' | jq -e 'length == 1 and .[0].propertyType == "condo"'
+          curl --fail 'http://localhost:8080/api/properties?minPrice=9999999' | jq -e 'length == 0'
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:8080/api/properties?minPrice=-1')" = 400
+          curl --fail http://localhost:8080/api/sponsors | jq -e '.id == "spon-01"'
+      - name: Client unit tests
+        run: docker run --rm -v "$PWD:/work" -w /work/client node:20-alpine sh -c 'npm ci && npx vitest run --environment jsdom'
+      - name: Install ChromeDriver for the runner's installed Chrome
+        id: chrome
+        run: |
+          browser="$(command -v google-chrome)"
+          version="$("$browser" --product-version)"
+          build="${version%.*}"
+          major="${version%%.*}"
+          base=https://googlechromelabs.github.io/chrome-for-testing
+          driver_version="$(curl -fsSL "$base/latest-patch-versions-per-build.json" | jq -r --arg build "$build" '.builds[$build].version // empty')"
+          if [ -z "$driver_version" ]; then
+            driver_version="$(curl -fsSL "$base/latest-versions-per-milestone.json" | jq -er --arg major "$major" '.milestones[$major].version')"
+          fi
+          curl -fsSL "https://storage.googleapis.com/chrome-for-testing-public/$driver_version/linux64/chromedriver-linux64.zip" -o "$RUNNER_TEMP/chromedriver.zip"
+          unzip -oq "$RUNNER_TEMP/chromedriver.zip" -d "$RUNNER_TEMP/axe-driver"
+          echo "chrome-path=$browser" >> "$GITHUB_OUTPUT"
+          echo "chromedriver-path=$RUNNER_TEMP/axe-driver/chromedriver-linux64/chromedriver" >> "$GITHUB_OUTPUT"
+      - name: Accessibility scan
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          CHROMEDRIVER_PATH: ${{ steps.chrome.outputs.chromedriver-path }}
+        run: |
+          "$CHROME_PATH" --version
+          "$CHROMEDRIVER_PATH" --version
+          npx --yes @axe-core/cli http://localhost:8080 --chromedriver-path="$CHROMEDRIVER_PATH" --load-delay=2000 --save axe-report.json --exit
+      - name: Lighthouse report
+        if: ${{ !cancelled() && steps.chrome.outcome == 'success' }}
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+        run: npx --yes lighthouse http://localhost:8080 --only-categories=accessibility --chrome-flags="--headless --no-sandbox" --output=json --output-path=./lighthouse-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accessibility-reports
+          path: |
+            lighthouse-report.json
+            axe-report.json
+      - name: Container logs
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs
+      - name: Stop containers
+        if: always()
+        run: docker compose -f docker-compose.prod.yml down
