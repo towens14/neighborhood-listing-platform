@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { safeHttpsUrl } from '../utils/safeUrl';
 import type { Property } from '../../../shared/types';
 
 interface PropertyCardProps {
@@ -26,9 +27,9 @@ export function PropertyCard({
     <article id={`property-${property.id}`} className="relative flex flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm transition-shadow focus-within:ring-2 focus-within:ring-blue-700 hover:shadow-md">
       <div className="relative aspect-video w-full overflow-hidden bg-slate-200">
         <img
-          src={failedUrl === property.imageUrl ? fallbackImage : property.imageUrl}
+          src={failedUrl === property.imageUrl ? fallbackImage : safeHttpsUrl(property.imageUrl) || fallbackImage}
           onError={() => setFailedUrl(property.imageUrl)}
-          alt={property.imageAlt}
+          alt={failedUrl === property.imageUrl || !safeHttpsUrl(property.imageUrl) ? 'Property photo unavailable' : property.imageAlt}
           className="h-full w-full object-cover"
           loading="lazy"
         />
@@ -43,7 +44,7 @@ export function PropertyCard({
             <h2 className="text-lg font-bold text-slate-900">
               <a
                 href={`#property-${property.id}`}
-                className="after:absolute after:inset-0 after:content-[''] focus:outline-none"
+                className="after:absolute after:inset-0 after:content-[''] focus-visible:underline"
               >
                 {property.title}
               </a>
@@ -53,11 +54,7 @@ export function PropertyCard({
               type="button"
               onClick={() => onToggleFavorite(property.id)}
               aria-pressed={isFavorite}
-              aria-label={
-                isFavorite
-                  ? `Remove ${property.title} from saved properties`
-                  : `Save ${property.title} to saved properties`
-              }
+              aria-label={`Save ${property.title} to saved properties`}
               className="relative z-10 shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             >
               {isFavorite ? '★ Saved' : '☆ Save'}
