@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "${POSTGRES_PORT}:5432"
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./server/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
@@ -17,6 +17,16 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - platform-net
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     networks:
       - platform-net
 
@@ -29,15 +39,23 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     environment:
+      REDIS_HOST: redis
       PORT: ${PORT}
       DATABASE_URL: ${DATABASE_URL}
     ports:
-      - "${PORT}:${PORT}"
+      - "127.0.0.1:${PORT}:${PORT}"
     volumes:
-      - ./server:/app
-      - /app/node_modules
+      - ./server:/app/server
+      - /app/server/node_modules
       - ./shared:/app/shared
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:' + process.env.PORT + '/health').then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
     networks:
       - platform-net
 
@@ -48,14 +66,15 @@ services:
     container_name: real_estate_client
     restart: unless-stopped
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     ports:
       - "${CLIENT_PORT}:3000"
     environment:
-      - VITE_API_BASE_URL=http://localhost:5000/api
+      - API_PROXY_TARGET=http://api:${PORT}
     volumes:
-      - ./client:/app
-      - /app/node_modules
+      - ./client:/app/client
+      - /app/client/node_modules
       - ./shared:/app/shared
     networks:
       - platform-net
