@@ -137,3 +137,14 @@ Verified code commit: `b3be418f8c888925ea884d2e403dc00cf09aeadf`.
 Earlier runs failed before axe could scan because ChromeDriver did not match the runner's actual Chrome executable. The workflow now resolves the driver version from the installed Chrome build using Chrome for Testing metadata. No accessibility rules were disabled.
 
 Lighthouse report generation does not by itself establish a particular accessibility score or full WCAG conformance. Independent Gemini review and manual verification of newly changed interactive states remain pending. The initial npm installation also reported six dependency-audit warnings (three moderate, one high, two critical); triage is pending, and no forced dependency upgrades were applied.
+
+
+## 8. Dual-AI code review — December 11, 2026
+
+ChatGPT inspected the full App, filter, card, sponsor and Express route source. Gemini independently reviewed supplied public source excerpts after direct PR retrieval failed; excerpts abbreviated interpolation and styles. Gemini did not access the full repository or run the code.
+
+Both recognized parameterized queries, filter validation, semantic controls, labels, abort/cleanup and error feedback. Gemini identified URL scheme validation, card/link interaction, paused-search state, sponsor fetch cadence and manual testing. ChatGPT additionally identified dynamically mounted live regions, changing toggle labels and inconsistent numeric step.
+
+Review remediation committed through `45e0cb019e8d0677bbb5d1bff057dfa5b3560486`: HTTPS-only external URL helper with tests, safe property fallback and sponsor links, persistent status region, valid integer input step, clearer paused search, separate sponsor request lifecycle, stable favorite label and explicit link focus cue. The existing card button already had relative z-10, mitigating overlay interception; pointer/keyboard testing remains necessary. The property link intentionally targets its own article anchor in this Docker demo; a distinct detail route is outside this change.
+
+[Post-review validation run](https://github.com/towens14/neighborhood-listing-platform/actions/runs/48928590139). Prior axe output explicitly reported zero violations on one page, not full WCAG certification. Manual screen-reader testing on the new revision and dependency triage remain pending.
