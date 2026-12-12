@@ -27,12 +27,22 @@ jobs:
           curl --fail http://localhost:8080/api/sponsors | jq -e '.id == "spon-01"'
       - name: Client unit tests
         run: docker run --rm -v "$PWD:/work" -w /work/client node:20-alpine sh -c 'npm ci && npx vitest run --environment jsdom'
-      - name: Install matching Chrome and ChromeDriver
-        uses: browser-actions/setup-chrome@v2
+      - name: Install ChromeDriver for the runner's installed Chrome
         id: chrome
-        with:
-          chrome-version: stable
-          install-chromedriver: true
+        run: |
+          browser="$(command -v google-chrome)"
+          version="$("$browser" --product-version)"
+          build="${version%.*}"
+          major="${version%%.*}"
+          base=https://googlechromelabs.github.io/chrome-for-testing
+          driver_version="$(curl -fsSL "$base/latest-patch-versions-per-build.json" | jq -r --arg build "$build" '.builds[$build].version // empty')"
+          if [ -z "$driver_version" ]; then
+            driver_version="$(curl -fsSL "$base/latest-versions-per-milestone.json" | jq -er --arg major "$major" '.milestones[$major].version')"
+          fi
+          curl -fsSL "https://storage.googleapis.com/chrome-for-testing-public/$driver_version/linux64/chromedriver-linux64.zip" -o "$RUNNER_TEMP/chromedriver.zip"
+          unzip -oq "$RUNNER_TEMP/chromedriver.zip" -d "$RUNNER_TEMP/axe-driver"
+          echo "chrome-path=$browser" >> "$GITHUB_OUTPUT"
+          echo "chromedriver-path=$RUNNER_TEMP/axe-driver/chromedriver-linux64/chromedriver" >> "$GITHUB_OUTPUT"
       - name: Accessibility scan
         env:
           CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
