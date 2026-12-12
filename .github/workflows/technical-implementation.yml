@@ -1,0 +1,45 @@
+name: Technical implementation
+on:
+  pull_request:
+  push:
+    branches: [main, 'tavia/technical-implementation']
+permissions:
+  contents: read
+jobs:
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure local fixtures
+        run: cp .env.example .env
+      - name: Validate Compose
+        run: docker compose config --quiet && docker compose -f docker-compose.prod.yml config --quiet
+      - name: Build and start production containers
+        run: docker compose -f docker-compose.prod.yml up --build -d --wait
+      - name: Verify API, frontend proxy, and filters
+        run: |
+          curl --fail --retry 15 --retry-connrefused http://localhost:5000/health
+          curl --fail --retry 15 --retry-connrefused http://localhost:8080/
+          curl --fail http://localhost:8080/api/properties | jq -e 'length == 3'
+          curl --fail 'http://localhost:8080/api/properties?propertyType=condo' | jq -e 'length == 1 and .[0].propertyType == "condo"'
+          curl --fail 'http://localhost:8080/api/properties?minPrice=9999999' | jq -e 'length == 0'
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'http://localhost:8080/api/properties?minPrice=-1')" = 400
+          curl --fail http://localhost:8080/api/sponsors | jq -e '.id == "spon-01"'
+      - name: Client unit tests
+        run: docker run --rm -v "$PWD:/work" -w /work/client node:20-alpine sh -c 'npm ci && npx vitest run --environment jsdom'
+      - name: Accessibility scan
+        run: |
+          npx --yes @axe-core/cli http://localhost:8080 --exit
+      - name: Lighthouse report
+        run: npx --yes lighthouse http://localhost:8080 --only-categories=accessibility --chrome-flags="--headless --no-sandbox" --output=json --output-path=./lighthouse-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-report
+          path: lighthouse-report.json
+      - name: Container logs
+        if: failure()
+        run: docker compose -f docker-compose.prod.yml logs
+      - name: Stop containers
+        if: always()
+        run: docker compose -f docker-compose.prod.yml down
