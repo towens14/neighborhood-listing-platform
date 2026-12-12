@@ -27,16 +27,32 @@ jobs:
           curl --fail http://localhost:8080/api/sponsors | jq -e '.id == "spon-01"'
       - name: Client unit tests
         run: docker run --rm -v "$PWD:/work" -w /work/client node:20-alpine sh -c 'npm ci && npx vitest run --environment jsdom'
+      - name: Install matching Chrome and ChromeDriver
+        uses: browser-actions/setup-chrome@v2
+        id: chrome
+        with:
+          chrome-version: stable
+          install-chromedriver: true
       - name: Accessibility scan
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
+          CHROMEDRIVER_PATH: ${{ steps.chrome.outputs.chromedriver-path }}
         run: |
-          npx --yes @axe-core/cli http://localhost:8080 --exit
+          "$CHROME_PATH" --version
+          "$CHROMEDRIVER_PATH" --version
+          npx --yes @axe-core/cli http://localhost:8080 --chromedriver-path="$CHROMEDRIVER_PATH" --load-delay=2000 --save axe-report.json --exit
       - name: Lighthouse report
+        if: ${{ !cancelled() && steps.chrome.outcome == 'success' }}
+        env:
+          CHROME_PATH: ${{ steps.chrome.outputs.chrome-path }}
         run: npx --yes lighthouse http://localhost:8080 --only-categories=accessibility --chrome-flags="--headless --no-sandbox" --output=json --output-path=./lighthouse-report.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: lighthouse-report
-          path: lighthouse-report.json
+          name: accessibility-reports
+          path: |
+            lighthouse-report.json
+            axe-report.json
       - name: Container logs
         if: failure()
         run: docker compose -f docker-compose.prod.yml logs
