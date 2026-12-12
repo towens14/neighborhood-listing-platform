@@ -23,7 +23,7 @@ export function PropertyCard({
   }).format(property.price);
 
   return (
-    <article className="relative flex flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm transition-shadow focus-within:ring-2 focus-within:ring-blue-700 hover:shadow-md">
+    <article id={`property-${property.id}`} className="relative flex flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm transition-shadow focus-within:ring-2 focus-within:ring-blue-700 hover:shadow-md">
       <div className="relative aspect-video w-full overflow-hidden bg-slate-200">
         <img
           src={failedUrl === property.imageUrl ? fallbackImage : property.imageUrl}
