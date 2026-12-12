@@ -26,13 +26,21 @@ app.get('/health', async (_req: Request, res: Response) => {
     await pool.query('SELECT 1');
     res.json({ status: 'healthy', database: 'connected' });
   } catch (err) {
-    res.status(500).json({ status: 'unhealthy', error: (err as Error).message });
+    res.status(500).json({ status: 'unhealthy', error: 'Database temporarily unavailable' });
   }
 });
 
 // API Routes
 app.get('/api/properties', async (req: Request, res: Response) => {
   const { minPrice, propertyType } = req.query;
+  if (minPrice !== undefined && (typeof minPrice !== 'string' || !/^\d+$/.test(minPrice) || Number(minPrice) > 2147483647)) {
+    res.status(400).json({ error: 'Minimum price must be a non-negative whole number.' });
+    return;
+  }
+  if (propertyType !== undefined && (typeof propertyType !== 'string' || !['all', 'single-family', 'condo', 'townhouse'].includes(propertyType))) {
+    res.status(400).json({ error: 'Invalid property type.' });
+    return;
+  }
   let query = 'SELECT * FROM properties WHERE 1=1';
   const values: (string | number)[] = [];
 
@@ -47,7 +55,7 @@ app.get('/api/properties', async (req: Request, res: Response) => {
   }
 
   try {
-    const result = await pool.query(query, values);
+    const result = await pool.query(query + ' ORDER BY id', values);
     const properties: Property[] = result.rows.map(
       (row: Record<string, unknown>) => ({
         id: String(row.id),
@@ -69,7 +77,7 @@ app.get('/api/properties', async (req: Request, res: Response) => {
     );
     res.json(properties);
   } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
+    res.status(500).json({ error: 'Database temporarily unavailable' });
   }
 });
 
@@ -92,7 +100,7 @@ app.get('/api/sponsors', async (_req: Request, res: Response) => {
       logoAlt: row.logo_alt,
     });
   } catch (err) {
-    res.status(500).json({ error: (err as Error).message });
+    res.status(500).json({ error: 'Database temporarily unavailable' });
   }
 });
 
