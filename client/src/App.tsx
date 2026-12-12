@@ -34,7 +34,7 @@ export default function App() {
   }, [favorites]);
 
   useEffect(() => {
-    if (priceError) { setIsLoading(false); return; }
+    if (priceError) { setIsLoading(false); setError(null); return; }
     const params = new URLSearchParams(window.location.search);
     if (minPrice) params.set('minPrice', minPrice); else params.delete('minPrice');
     if (propertyType !== 'all') params.set('propertyType', propertyType); else params.delete('propertyType');
@@ -76,10 +76,6 @@ export default function App() {
       void fetchProperties();
     }, 300);
 
-    fetch(`${API}/sponsors`, { signal: controller.signal })
-      .then(res => res.ok ? res.json() : null)
-      .then(data => { if (active) setSponsor(data); })
-      .catch(() => { if (active) setSponsor(null); });
 
     return () => {
       active = false;
@@ -88,6 +84,18 @@ export default function App() {
       controller.abort();
     };
   }, [retry, minPrice, propertyType, priceError]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let active = true;
+    fetch(`${API}/sponsors`, { signal: controller.signal })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => { if (active) setSponsor(data); })
+      .catch(() => { if (active) setSponsor(null); })
+      .finally(() => clearTimeout(timeout));
+    return () => { active = false; clearTimeout(timeout); controller.abort(); };
+  }, [retry]);
 
   const filtered = properties;
 
@@ -140,16 +148,12 @@ export default function App() {
 
         {sponsor && <SponsorBanner sponsor={sponsor} />}
 
-        {isLoading && (
-          <p role="status">Loading property listings...</p>
-        )}
+        <p role="status" aria-live="polite" aria-atomic="true">
+          {priceError ? 'Search paused until the minimum price is valid.' : isLoading ? 'Loading property listings...' : error ? '' : `${filtered.length} properties found`}
+        </p>
 
         {!isLoading && !error && !priceError && (
           <>
-            <p role="status" aria-live="polite">
-              {filtered.length} properties found
-            </p>
-
             {filtered.length === 0 && <p>No properties match your filters. Try resetting them.</p>}
             <section aria-label="Property listings"
               className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
