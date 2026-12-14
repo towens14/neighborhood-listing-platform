@@ -26,8 +26,8 @@ export default function App() {
   });
   const [retry, setRetry] = useState(0);
 
-  const priceError = minPrice !== '' && (!/^\d+$/.test(minPrice) || Number(minPrice) > 2147483647)
-    ? 'Enter a non-negative whole number up to 2,147,483,647.' : undefined;
+  const priceError = minPrice !== '' && (!/^\d+$/.test(minPrice) || Number(minPrice) > 100000000)
+    ? 'Enter a non-negative whole number up to 100,000,000.' : undefined;
 
   useEffect(() => {
     try { localStorage.setItem(favoritesKey, JSON.stringify(favorites)); } catch { /* memory fallback */ }
