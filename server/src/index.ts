@@ -1,14 +1,38 @@
 import { syncQueue } from './ingestion/syncWorker';
 import express, { Request, Response } from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import { Pool } from 'pg';
 import type { Property } from './types';
 
 const app = express();
 const port = process.env.PORT || 5000;
 
-app.use(cors());
-app.use(express.json());
+app.disable('x-powered-by');
+app.use(helmet());
+// The production NGINX proxy overwrites X-Forwarded-For; API host port is loopback-only.
+if (process.env.TRUST_REVERSE_PROXY === 'true') app.set('trust proxy', 1);
+const allowedOrigin = process.env.FRONTEND_URL || 'http://localhost:3000';
+app.use((req, res, next) => {
+  const origin = req.get('Origin');
+  if (origin && origin !== allowedOrigin) {
+    res.status(403).json({ error: 'Origin not allowed' });
+    return;
+  }
+  next();
+});
+app.use(cors({ origin: allowedOrigin, methods: ['GET', 'POST', 'HEAD'], allowedHeaders: ['Content-Type', 'Authorization', 'X-Admin-Api-Key'] }));
+app.use(express.json({ limit: '10kb' }));
+const publicApiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Too many requests from this IP. Please try again in 15 minutes.' },
+});
+const strictActionLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Rate limit exceeded for this action. Try again in 1 hour.' },
+});
+app.use('/api/', publicApiLimiter);
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
@@ -33,12 +57,12 @@ app.get('/health', async (_req: Request, res: Response) => {
 // API Routes
 app.get('/api/properties', async (req: Request, res: Response) => {
   const { minPrice, propertyType } = req.query;
-  if (minPrice !== undefined && (typeof minPrice !== 'string' || !/^\d+$/.test(minPrice) || Number(minPrice) > 2147483647)) {
-    res.status(400).json({ error: 'Minimum price must be a non-negative whole number.' });
+  if (minPrice !== undefined && (typeof minPrice !== 'string' || !/^\d+$/.test(minPrice) || Number(minPrice) > 100000000)) {
+    res.status(400).json({ error: 'Invalid minPrice parameter.' });
     return;
   }
   if (propertyType !== undefined && (typeof propertyType !== 'string' || !['all', 'single-family', 'condo', 'townhouse'].includes(propertyType))) {
-    res.status(400).json({ error: 'Invalid property type.' });
+    res.status(400).json({ error: 'Invalid propertyType parameter.' });
     return;
   }
   let query = 'SELECT * FROM properties WHERE 1=1';
@@ -55,7 +79,7 @@ app.get('/api/properties', async (req: Request, res: Response) => {
   }
 
   try {
-    const result = await pool.query(query + ' ORDER BY id', values);
+    const result = await pool.query(query + ' ORDER BY id LIMIT 50', values);
     const properties: Property[] = result.rows.map(
       (row: Record<string, unknown>) => ({
         id: String(row.id),
@@ -106,7 +130,7 @@ app.get('/api/sponsors', async (_req: Request, res: Response) => {
 
 
 // Protected manual MLS synchronization endpoint
-app.post('/api/admin/trigger-sync', async (req, res) => {
+app.post('/api/admin/trigger-sync', strictActionLimiter, async (req, res) => {
   const adminKey = process.env.ADMIN_API_KEY;
 
   if (!adminKey) {

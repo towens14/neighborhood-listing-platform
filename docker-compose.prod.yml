@@ -38,6 +38,8 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       REDIS_HOST: redis
       REDIS_PORT: 6379
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:8080}
+      TRUST_REVERSE_PROXY: 'true'
       ADMIN_API_KEY: ${ADMIN_API_KEY}
       RESO_API_BASE_URL: ${RESO_API_BASE_URL}
       CHAOS_TEST_MODE: ${CHAOS_TEST_MODE:-false}
@@ -61,7 +63,7 @@ services:
       dockerfile: client/Dockerfile
     container_name: real_estate_client_prod
     ports:
-      - "8080:80"
+      - "8080:8080"
     depends_on:
       api:
         condition: service_healthy
