@@ -40,7 +40,7 @@ export function SearchFilters({
             type="number"
             min="0"
             step="1"
-            max="2147483647"
+            max="100000000"
             placeholder="e.g. 500000"
             value={minPrice}
             onChange={(e) => onMinPriceChange(e.target.value)}
