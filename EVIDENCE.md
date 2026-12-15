@@ -184,7 +184,9 @@ Observed CI output (UTC):
 | Security hardening | PASS — API user node |
 | Chaos drill log | PASS — Sections 1–7 |
 | Operations runbook | PASS — RUNBOOK.md plus tested backup/restore |
-| Classic main branch protection (one approval, build-and-audit) | Pending GitHub password confirmation |
+| Classic main branch protection (one approval, build-and-audit) | PASS — [verified repository rule](https://github.com/towens14/neighborhood-listing-platform/settings/branch_protection_rules/87881870) |
 | Live public Docker staging URL | Pending dedicated cloud VM access; isolated CI is not public staging |
 
 The existing Next.js/Vercel app is a separate architecture. No cloud VM was provisioned or live deployment changed. The three automated checks do not establish complete WCAG conformance.
+
+Branch protection confirmed: `main` requires a pull request, one reviewer approval and the GitHub Actions `build-and-audit` status check. Administrator bypass is disabled. The rule applies to one branch; force pushes and deletions are not enabled. PR #28 remains open for independent review.
