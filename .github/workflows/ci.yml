@@ -1,0 +1,80 @@
+name: Production Build & Accessibility CI
+on:
+  push:
+    branches: [main, tavia/live-go-to-market]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NODE_ENV: production
+      POSTGRES_USER: ci_admin
+      POSTGRES_PASSWORD: disposable_ci_password
+      POSTGRES_DB: real_estate_ci
+      DATABASE_URL: postgres://ci_admin:disposable_ci_password@db:5432/real_estate_ci
+      ADMIN_API_KEY: disposable_ci_admin
+      RESO_API_BASE_URL: http://localhost:5000/__chaos/reso-500
+      CHAOS_TEST_MODE: "false"
+      FRONTEND_URL: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install client dependencies / lint
+        working-directory: client
+        run: |
+          npm ci --include=dev
+          npm run lint
+      - name: Build and boot production Docker stack
+        run: docker compose -f docker-compose.prod.yml up --build -d --wait
+      - name: Verify database health and API non-root user
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5000/health | jq -e '.status == "healthy" and .database == "connected"'; then break; fi
+            sleep 2
+          done
+          curl -fsS http://localhost:5000/health | jq -e '.status == "healthy" and .database == "connected"'
+          who=$(docker compose -f docker-compose.prod.yml exec -T api whoami)
+          test "$who" = node
+          echo "PASS: API process runs as $who"
+          curl -fsS http://localhost:8080/api/properties | jq -e 'length == 3'
+      - name: Playwright accessibility and keyboard gate
+        working-directory: client
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:a11y
+      - name: Backup and verify restore in disposable database
+        run: |
+          set -euo pipefail
+          umask 077
+          docker compose -f docker-compose.prod.yml exec -T db sh -c 'pg_dump --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB"' > /tmp/ci-backup.sql
+          test -s /tmp/ci-backup.sql
+          docker compose -f docker-compose.prod.yml exec -T db sh -c 'createdb -U "$POSTGRES_USER" oakridge_restore_check'
+          docker compose -f docker-compose.prod.yml exec -T db sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d oakridge_restore_check' < /tmp/ci-backup.sql
+          for table in properties sponsors; do
+            original=$(docker compose -f docker-compose.prod.yml exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT md5(json_agg(t ORDER BY id)::text) FROM $table t")
+            restored=$(docker compose -f docker-compose.prod.yml exec -T db psql -U "$POSTGRES_USER" -d oakridge_restore_check -Atc "SELECT md5(json_agg(t ORDER BY id)::text) FROM $table t")
+            test -n "$original"
+            test "$original" = "$restored"
+            echo "PASS: $table backup and restore records match ($original)"
+          done
+          rm -f /tmp/ci-backup.sql
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: |
+            client/playwright-report/
+            client/test-results/
+          if-no-files-found: ignore
+      - name: Tear down isolated CI containers
+        if: always()
+        run: |
+          docker compose -f docker-compose.prod.yml logs --tail=100
+          docker compose -f docker-compose.prod.yml down -v

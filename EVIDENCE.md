@@ -161,3 +161,32 @@ PASS: MLS job 1 failed all three attempts; Redis failed queue retains the job (s
 | Five keyboard/screen reader tasks | PASS — original Windows Narrator manual test |
 
 The manual screen reader results were not re-run in the automated follow-up. This log distinguishes manual evidence from the later automated verification.
+
+## 8. Live Go-to-Market Capstone — December 14, 2026 (PST)
+
+- [Pull request #28](https://github.com/towens14/neighborhood-listing-platform/pull/28)
+- [Successful PR CI run 49457027941](https://github.com/towens14/neighborhood-listing-platform/actions/runs/49457027941) (tested commit `2a39bd61a622f461d59a1138280573ea01f7140c`).
+- Production Docker stack was built and booted in an isolated GitHub Actions runner. Lint, database health and non-root API checks succeeded. Playwright executed 3 tests successfully: zero automated WCAG 2.1 A/AA violations, keyboard navigation/favorite toggle, and 1/2/3-column layout with no uncaught browser exceptions.
+- Backup was restored into a disposable PostgreSQL database; ordered record hashes matched in both properties and sponsors tables.
+
+Observed CI output (UTC):
+
+```text
+2026-12-15T03:42:15.1976527Z PASS: API process runs as node
+2026-12-15T03:42:38.8731660Z   3 passed (2.5s)
+2026-12-15T03:42:39.6140461Z PASS: properties backup and restore records match (2f49bb12fbe7f44c1e748ee515f86318)
+2026-12-15T03:42:39.8422689Z PASS: sponsors backup and restore records match (53f057e6bcf8b450b82f71db99832a8f)
+```
+
+| Sign-off check | Status |
+| --- | --- |
+| Green CI pipeline | PASS — PR run above |
+| Security hardening | PASS — API user node |
+| Chaos drill log | PASS — Sections 1–7 |
+| Operations runbook | PASS — RUNBOOK.md plus tested backup/restore |
+| Classic main branch protection (one approval, build-and-audit) | PASS — [verified repository rule](https://github.com/towens14/neighborhood-listing-platform/settings/branch_protection_rules/87881870) |
+| Live public Docker staging URL | Pending dedicated cloud VM access; isolated CI is not public staging |
+
+The existing Next.js/Vercel app is a separate architecture. No cloud VM was provisioned or live deployment changed. The three automated checks do not establish complete WCAG conformance.
+
+Branch protection confirmed: `main` requires a pull request, one reviewer approval and the GitHub Actions `build-and-audit` status check. Administrator bypass is disabled. The rule applies to one branch; force pushes and deletions are not enabled. PR #28 remains open for independent review.
