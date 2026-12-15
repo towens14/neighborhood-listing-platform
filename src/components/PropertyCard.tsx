@@ -1,3 +1,6 @@
+'use client'
+
+import { useCallback, useState } from 'react'
 import type { Property } from '../types'
 
 interface PropertyCardProps {
@@ -5,6 +8,15 @@ interface PropertyCardProps {
 }
 
 export default function PropertyCard({ property }: PropertyCardProps) {
+  const [imageFailed, setImageFailed] = useState(false)
+
+  const checkImage = useCallback((image: HTMLImageElement | null) => {
+    // The request can fail before React attaches the error handler.
+    if (image?.complete && image.naturalWidth === 0) {
+      setImageFailed(true)
+    }
+  }, [])
+
   const price = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
@@ -14,12 +26,20 @@ export default function PropertyCard({ property }: PropertyCardProps) {
   return (
     <article className="listing-card">
       <img
+        ref={checkImage}
+        width={768}
+        height={576}
         className="listing-card-photo"
-        src={property.imageUrl}
-        alt={property.imageAlt}
-        width={850}
-        height={535}
         decoding="async"
+        src={imageFailed ? '/images/property-placeholder.svg' : property.imageUrl}
+        srcSet={imageFailed ? undefined : property.imageSrcSet}
+        sizes={
+          !imageFailed && property.imageSrcSet
+            ? '(min-width: 1232px) 382px, (min-width: 1024px) calc((100vw - 80px) / 3 - 2px), (min-width: 768px) calc((100vw - 56px) / 2 - 2px), calc(100vw - 34px)'
+            : undefined
+        }
+        alt={imageFailed ? 'Property photo unavailable' : property.imageAlt}
+        onError={() => setImageFailed(true)}
       />
       <div className="listing-card-content">
         <p className="listing-card-price">{price}</p>
