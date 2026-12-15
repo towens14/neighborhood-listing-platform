@@ -1,0 +1,11 @@
+# Defensive Security Review
+
+| Decision | Rejected output and reason | Evidence |
+| --- | --- | --- |
+| Preserve the role boundary | The individual journal records rejecting user-editable roles. Trusted role assignment keeps users from upgrading their own permissions. | [Journal](https://github.com/towens14/neighborhood-listing-platform/blob/7e5503a523b0305af43d2212c6d2f7f6fb776da0/docs/ai-log.md) · [Local denial result](https://github.com/towens14/neighborhood-listing-platform/blob/7e5503a523b0305af43d2212c6d2f7f6fb776da0/docs/security-audit.md) |
+| Keep caller identity on provider writes | The individual journal records rejecting an elevated database key for provider writes and user-supplied provider ID or status. The write must use the authenticated identity and server-derived fields so RLS applies. | [Journal](https://github.com/towens14/neighborhood-listing-platform/blob/7e5503a523b0305af43d2212c6d2f7f6fb776da0/docs/ai-log.md) · [Practical exam PR](https://github.com/towens14/neighborhood-listing-platform/pull/18) |
+| Reuse the existing profile relation | The individual journal records rejecting a second profiles table because the earlier migration already defined it. | [Migration and tests](https://github.com/towens14/neighborhood-listing-platform/commit/2ea90f6) |
+| Persist duplicate detection | The team checkpoint records declining in-memory-only deduplication because a restart clears it. The individual voice branch records a unique receipt and a mock-backed concurrent retry check. | [Team checkpoint](https://github.com/gavy1997/neighborhood-listing-platform/blob/060d222/docs/ai-collaboration-log.md) · [Individual trace](https://github.com/towens14/neighborhood-listing-platform/blob/266b983/docs/telephony-security-trace.md) |
+| Protect test data | Synthetic records exercise validation. The voice trace describes event-only logging, while this portfolio includes status summaries without raw transcripts or credentials. | [Individual trace](https://github.com/towens14/neighborhood-listing-platform/blob/266b983/docs/telephony-security-trace.md) · [Replay](../evidence/verification.txt) |
+
+Local SQL authorization, synthetic callback argument validation and mock-backed webhook HTTP tests have different scopes. A live Twilio call and real PostgreSQL integration for the individual telephony branch are still open in its trace.
