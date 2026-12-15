@@ -1,0 +1,114 @@
+name: Chaos final verification
+on:
+  push:
+    branches: ["tavia/chaos-final-verification"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      POSTGRES_USER: chaos_test
+      POSTGRES_PASSWORD: disposable_test_password
+      POSTGRES_DB: chaos_test
+      DATABASE_URL: postgres://chaos_test:disposable_test_password@db:5432/chaos_test
+      ADMIN_API_KEY: disposable_ci_key
+      RESO_API_BASE_URL: http://localhost:5000/__chaos/reso-500
+      CHAOS_TEST_MODE: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start isolated stack
+        run: |
+          docker compose -f docker-compose.prod.yml up -d --build --wait
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5000/health; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Verify database outage and browser Retry Connection
+        run: |
+          mkdir -p /tmp/chaos-browser
+          cd /tmp/chaos-browser
+          npm install playwright
+          npx playwright install --with-deps chromium
+          cd "$GITHUB_WORKSPACE"
+          cat > /tmp/chaos-browser/check.cjs <<'JS'
+          const { chromium } = require('playwright');
+          const { execFileSync } = require('node:child_process');
+          const assert = require('node:assert/strict');
+          const compose = (...args) => execFileSync('docker', ['compose', '-f', 'docker-compose.prod.yml', ...args], { encoding: 'utf8' });
+          (async () => {
+            const browser = await chromium.launch({headless: true});
+            try {
+              const page = await browser.newPage();
+              const crashes = [];
+              page.on('pageerror', error => crashes.push(error.message));
+              await page.goto('http://localhost:8080');
+              await page.getByText('3 properties found').waitFor({timeout: 30000});
+              const api = compose('ps', '-q', 'api').trim();
+              const started = () => execFileSync('docker', ['inspect', '-f', '{{.State.StartedAt}}', api], {encoding:'utf8'}).trim();
+              const before = started();
+              compose('stop', 'db');
+              await page.reload();
+              await page.getByRole('alert').getByText('Service Temporarily Unavailable').waitFor({timeout: 15000});
+              assert(await page.getByRole('heading', {name:'Featured Real Estate'}).isVisible());
+              assert(await page.getByRole('search').isVisible());
+              const retry = page.getByRole('button', {name:'Retry Connection'});
+              assert(await retry.isVisible());
+              await page.screenshot({path:'chaos-db-outage.png'});
+              compose('start', 'db');
+              for (let i=0;i<30;i++) {
+                try { if ((await fetch('http://localhost:5000/health')).ok) break; } catch {}
+                await new Promise(r=>setTimeout(r,1000));
+              }
+              await retry.focus();
+              await page.keyboard.press('Enter');
+              await page.getByText('3 properties found').waitFor({timeout: 15000});
+              assert.equal(await page.getByRole('alert').count(),0);
+              assert.equal(started(),before);
+              assert.deepEqual(crashes,[]);
+              await page.screenshot({path:'chaos-db-recovered.png'});
+              console.log('PASS: Database disconnected; header and filters intact; alert and keyboard Retry Connection recovered all 3 listings without API restart or unhandled browser exception.');
+            } finally {
+              compose('start','db');
+              await browser.close();
+            }
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          node /tmp/chaos-browser/check.cjs
+      - name: Verify final MLS retry and retained Redis job
+        run: |
+          set -euo pipefail
+          before=$(curl -fsS http://localhost:5000/api/properties | jq -S 'sort_by(.id)')
+          reply=$(curl -fsS -X POST http://localhost:5000/api/admin/trigger-sync -H "x-admin-api-key: $ADMIN_API_KEY")
+          job=$(jq -er '.jobId' <<<"$reply")
+          for i in $(seq 1 40); do
+            retained=$(docker compose -f docker-compose.prod.yml exec -T redis redis-cli ZSCORE bull:mls-sync-queue:failed "$job")
+            if [ -n "$retained" ]; then break; fi
+            sleep 1
+          done
+          test -n "$retained"
+          docker compose -f docker-compose.prod.yml logs --no-color api | tee chaos-mls.log
+          grep -F "MLS job $job failed Attempt 1/3 RESO API returned HTTP 500" chaos-mls.log
+          grep -F "MLS job $job failed Attempt 2/3 RESO API returned HTTP 500" chaos-mls.log
+          grep -F "MLS job $job failed Attempt 3/3 RESO API returned HTTP 500" chaos-mls.log
+          after=$(curl -fsS http://localhost:5000/api/properties | jq -S 'sort_by(.id)')
+          test "$before" = "$after"
+          curl -fsS http://localhost:5000/health
+          echo "PASS: MLS job $job failed all three attempts; Redis failed queue retains the job (score $retained); property records unchanged and API remains healthy."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chaos-verification
+          path: |
+            chaos-db-*.png
+            chaos-mls.log
+          if-no-files-found: ignore
+      - name: Clean up disposable containers
+        if: always()
+        run: docker compose -f docker-compose.prod.yml down -v
